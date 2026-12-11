@@ -134,5 +134,7 @@ Sortie : `submission_v13.csv` + empreinte MD5 affichée en fin de notebook. Exé
 | Nom | Rôle |
 |-----|------|
 | AKE IVAN JUNIOR | Data Scientist — Modélisation & Feature Engineering |
+| SORO FALIBETA (@donsfak) | Data Scientist |
+| DJIBO HAMIDOU | Data Scientist |
 
 *Data Tour 2026 — phase nationale Côte d'Ivoire*

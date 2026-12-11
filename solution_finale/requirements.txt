@@ -1,0 +1,8 @@
+# Versions exactes utilisées pour la vérification de reproductibilité (Python 3.12)
+pandas
+numpy
+scikit-learn==1.8.0
+lightgbm==4.6.0
+xgboost==3.3.0
+catboost==1.2.10
+jupyter

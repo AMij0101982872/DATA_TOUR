@@ -1,0 +1,50 @@
+═══════════════════════════════════════════════════════════════════
+  ALIGNEMENT DE L'ENVIRONNEMENT — Data Tour Fraud Detection
+═══════════════════════════════════════════════════════════════════
+
+OBJECTIF : que ton exécution donne le MÊME score que ton coéquipier (0.358).
+
+───────────────────────────────────────────────────────────────────
+ÉTAPE 1 — Mets ce bloc dans la 1ère cellule de ton notebook Jupyter
+          (puis exécute-la, redémarre le kernel, et relance tout) :
+───────────────────────────────────────────────────────────────────
+
+!pip install -q lightgbm==4.6.0 xgboost==3.3.0 catboost==1.2.10 scikit-learn==1.8.0
+
+# Vérification des versions (doit afficher exactement ces numéros)
+import lightgbm, xgboost, catboost, sklearn
+print("lightgbm    :", lightgbm.__version__, "(attendu 4.6.0)")
+print("xgboost     :", xgboost.__version__,  "(attendu 3.3.0)")
+print("catboost    :", catboost.__version__, "(attendu 1.2.10)")
+print("scikit-learn:", sklearn.__version__,  "(attendu 1.8.0)")
+
+───────────────────────────────────────────────────────────────────
+ÉTAPE 2 — Vérifie que les 3 fichiers de données sont au bon endroit
+───────────────────────────────────────────────────────────────────
+
+Le notebook lit :   train.csv , test.csv , sample_submission.csv
+→ Ils doivent être dans le MÊME dossier que le notebook.
+  (chez toi : /home/sfak55/Téléchargements/data_tour/)
+
+───────────────────────────────────────────────────────────────────
+ÉTAPE 3 — Exécute TOUT le notebook du coéquipier, sans rien changer
+───────────────────────────────────────────────────────────────────
+
+⚠️ IMPORTANT : le notebook fait 45 entraînements (3 seeds × 5 folds × 3 modèles)
+   avec 5000-6000 arbres. Ça prend du TEMPS (30-60 min selon ta machine).
+   → Ne l'interromps PAS. Laisse-le finir complètement.
+
+Point de contrôle : à la fin de la cellule d'ensemble, tu dois voir :
+     "Score OOF (PR-AUC, moyenne 3 seeds) : 0.46523"   (ou très proche)
+
+  ✅ Si OOF ≈ 0.465  → ton environnement est bon, tu obtiendras ~0.358
+  ❌ Si OOF nettement plus bas → dis-le moi, on cherchera la cause
+
+───────────────────────────────────────────────────────────────────
+NOTES
+───────────────────────────────────────────────────────────────────
+- Python de référence : 3.12
+- Si pip installe une version différente (conflit), utilise :
+    !pip install --force-reinstall --no-deps lightgbm==4.6.0 xgboost==3.3.0 catboost==1.2.10
+- Après installation, REDÉMARRE le kernel (Menu Kernel > Restart) avant de relancer.
+═══════════════════════════════════════════════════════════════════

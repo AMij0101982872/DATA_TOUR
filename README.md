@@ -1,147 +1,138 @@
-# 🏆 Hackathon — Détection de Fraude Mobile Money
+# 🏆 Data Tour 2026 — Détection de Fraude Mobile Money
 
-> **Compétition de Machine Learning** | Métrique : Average Precision (PR-AUC)  
-> **Auteur :** AKE IVAN JUNIOR | **Rang actuel :** 4ème (score : 0.34986251)
+> **Compétition de Machine Learning** — phase nationale Côte d'Ivoire · Métrique : PR-AUC (Average Precision)
+> **Équipe :** OUTLIERS (3 membres)
+> **Classement privé final :** 1ʳᵉ place du leaderboard — public 0.35544 · **privé 0.35701**
 
 ---
 
 ## 📌 Contexte
 
-Les services de **mobile money** sont au cœur de l'inclusion financière en Afrique.  
-Ce hackathon demande de construire un modèle capable de **détecter les transactions frauduleuses** parmi des millions de paiements numériques.
+Les services de **Mobile Money** sont au cœur de l'inclusion financière en Afrique de l'Ouest.
+Le challenge : attribuer à chacune des **430 100 transactions de test** une probabilité de fraude, à partir de **1,29 million de transactions d'entraînement**.
 
-Chaque transaction doit recevoir une **probabilité entre 0 et 1** :
-- `0` → transaction très probablement normale
-- `1` → transaction très probablement frauduleuse
+Deux pièges rendent le problème difficile :
 
----
-
-## 📁 Structure du projet
-
-```
-dataset_files/
-│
-├── 📓 fraud_detection.ipynb      ← Pipeline V1 (baseline complet)
-├── 📓 fraud_detection_v2.ipynb   ← Pipeline V2 (version optimisée)
-│
-├── 📊 submission.csv             ← Soumission V1 (rang 4, score 0.34986)
-├── 📊 sample_submission.csv      ← Format attendu par la plateforme
-│
-├── 🖼️ eda_visualizations.png     ← Graphiques d'exploration des données
-├── 🖼️ model_evaluation.png       ← Courbes Précision-Rappel + Feature Importance
-├── 🖼️ calibration.png            ← Courbe de calibration des probabilités
-├── 🖼️ target_distribution.png    ← Distribution de la variable cible
-│
-└── 📄 README.md                  ← Ce fichier
-```
-
-> ⚠️ `train.csv` (155 MB) et `test.csv` (52 MB) ne sont pas sur GitHub (trop lourds).  
-> Télécharge-les depuis la plateforme du hackathon.
+- **Déséquilibre de classes** : ~11 % de fraude → l'accuracy est trompeuse, la PR-AUC mesure ce qui compte (classer les fraudes en tête).
+- **Le test est dans le futur** : entraînement sur les périodes 0–105, test sur 106–143. Une validation croisée aléatoire surestime la performance.
 
 ---
 
-## 🔄 Pipeline Data Science — Étapes
+## 📁 Structure du dépôt
 
 ```
-Données brutes
+DATA_TOUR/
+│
+├── solution_finale/                         ← ✅ SOLUTION FINALE (à utiliser)
+│   ├── solution.ipynb                       ← Pipeline final, déterministe + empreinte MD5
+│   ├── solution_reproductible_monothread.ipynb ← Variante mono-thread (garantie max. inter-machines)
+│   ├── requirements.txt                     ← Versions exactes des bibliothèques
+│   └── setup_environnement.txt              ← Guide d'installation de l'environnement
+│
+├── docs/                                    ← Documentation & présentation
+│   ├── ETUDE_DE_CAS.md                      ← Étude de cas complète (portfolio)
+│   ├── Presentation_OUTLIERS.pptx           ← Support de présentation (8 slides)
+│   ├── Dossier_Defense_Technique_OUTLIERS.docx ← Explication détaillée du notebook et des 3 modèles
+│   ├── Guide_Presentation_OUTLIERS.docx     ← Script oral + questions/réponses
+│   └── Rapport_V9.docx                      ← Rapport technique (pipeline, analyses, phase 2)
+│
+├── fraud_detection.ipynb                    ← Historique : pipeline V1 (baseline)
+├── fraud_detection_v2.ipynb                 ← Historique : V2
+├── fraud_detection_optimized.ipynb          ← Historique : V1.5
+├── submission.csv / sample_submission.csv
+└── *.png                                    ← Visualisations EDA / évaluation
+```
+
+> ⚠️ `train.csv` (155 MB) et `test.csv` (52 MB) ne sont pas versionnés (trop lourds) — à télécharger depuis la plateforme.
+
+---
+
+## 🔄 Pipeline de la solution finale
+
+```
+Données brutes (train + test fusionnés pour les agrégats, label du test masqué)
      │
      ▼
-1. EDA (Exploration)          → Comprendre la structure, détecter les anomalies
-     │
+1. Feature engineering      → ~50 variables, 7 familles (anomalies de solde, ratios,
+     │                         profils émetteur/destinataire, vélocité, stats par opération,
+     │                         schémas de fraude : compte vidé, mule, collecteur…)
      ▼
-2. Feature Engineering        → Créer des variables comportementales
-     │
+2. Target encoding OOF      → taux de fraude historique des comptes et des paires,
+     │                         calculé out-of-fold (anti-fuite) avec lissage bayésien
      ▼
-3. Modélisation (CV 5 folds)  → LightGBM + XGBoost + CatBoost
-     │
+3. Modélisation             → LightGBM + XGBoost + CatBoost
+     │                         3 seeds × 5 folds × 3 modèles = 45 entraînements
      ▼
-4. Ensemble                   → Combinaison pondérée des modèles
-     │
+4. Ensemble                 → seed averaging + recherche des poids sur OOF
+     │                         (LightGBM dominant : ~0.85 / 0.05 / 0.10)
      ▼
-5. Calibration                → Transformer les scores en probabilités fiables
-     │
-     ▼
-6. Soumission                 → submission.csv
+5. Calibration & contrôles  → Platt scaling, 3 assertions bloquantes, empreinte MD5
 ```
 
 ---
 
-## ⚙️ Features créées (Feature Engineering)
+## 🔍 Découvertes clés
 
-| Catégorie | Features | Description |
-|-----------|----------|-------------|
-| **Anomalies de balance** | `origin_balance_error`, `dest_balance_error`, `has_balance_anomaly` | Écart entre le montant transféré et la variation de solde |
-| **Ratios** | `amount_to_origin_balance`, `amount_to_dest_balance` | Proportion du montant par rapport au solde |
-| **Indicateurs binaires** | `origin_balance_negative_before`, `dest_balance_zero_before` | Signaux d'alerte simples |
-| **Comportement émetteur** | `origin_tx_count`, `origin_mean_amount`, `origin_unique_dest`... | Statistiques globales par compte émetteur |
-| **Comportement destinataire** | `dest_tx_count`, `dest_unique_senders`... | Statistiques globales par compte destinataire |
-| **Vélocité** | `origin_tx_count_period`, `origin_velocity_ratio` | Fréquence d'activité par période |
-| **Z-scores** | `amount_zscore_in_op`, `amount_zscore_origin` | Montant inhabituel pour ce type/compte |
-| **Target Encoding** (V2) | `te_operation`, `te_origin_account`, `te_destination_account` | Taux de fraude historique par catégorie |
+| Découverte | Impact |
+|---|---|
+| **100 % de la fraude est dans une seule opération (`op_03`)**, structure stable dans le temps | Filet de sécurité : les 64 % de transactions hors `op_03` sont sans risque |
+| **Le signal principal est l'identité du compte** (≈100 % des comptes du test déjà vus en train) | Le target encoding OOF porte l'essentiel de la performance — « la feature décide, pas l'algorithme » |
+| **Graphe émetteur → destinataire strictement bipartite** | Les features de graphe avancées sont structurellement vides |
+| **Bruit du leaderboard public ≈ ±0.008** (bootstrap) | Les écarts entre versions étaient indistinguables sur le public → décisions prises sur une validation temporelle |
 
 ---
 
-## 🤖 Modèles utilisés
+## 🧭 Méthodologie de validation
 
-| Modèle | Rôle | Paramètres clés |
-|--------|------|-----------------|
-| **LightGBM** | Modèle principal | Optimisé avec Optuna (30 essais) |
-| **XGBoost** | Diversité d'ensemble | `scale_pos_weight` pour le déséquilibre |
-| **CatBoost** | Robustesse | Gestion naturelle des catégorielles |
-
-**Validation croisée :** StratifiedKFold 5 folds (garantit le même ratio fraude/normal dans chaque fold)
+- **Boussole d'extrapolation temporelle** : entraîner sur le passé, valider sur un futur éloigné, sur plusieurs fenêtres. Un changement n'est retenu que s'il améliore la moyenne **et** le pire cas, au-delà du bruit.
+- **Pistes testées et écartées** (documentées dans `docs/`) : réseau de neurones (MLP), ExtraTrees, HistGradientBoosting, stacking, calibration par segment, pseudo-labeling, features de séquence/graphe 2ᵉ ordre.
 
 ---
 
 ## 📈 Résultats
 
-| Version | Score PR-AUC | Rang |
-|---------|-------------|------|
-| V1 (Ensemble LGB+XGB+CAT) | 0.34986251 | **4ème** |
-| V2 (LGB + Optuna + Target Encoding) | En cours | 🎯 |
+| Étape | Score |
+|---|---|
+| V1 (baseline LGB+XGB+CAT) | 0.34986 (public) |
+| Solution finale — leaderboard public (30 %) | 0.35544 |
+| Solution finale — leaderboard privé (100 %) | **0.35701 — 1ʳᵉ place** |
 
-**Score du 1er :** 0.35434681 — Écart à combler : **0.00448**
+Le score **privé est supérieur au public** : le modèle généralise, il n'est pas sur-ajusté au classement visible.
 
 ---
 
-## 🚀 Comment reproduire les résultats
+## ⚠️ Leçon de reproductibilité
 
-### 1. Installer les dépendances
+Lors de la vérification officielle, la ré-exécution du notebook a produit **0.355980** au lieu du score enregistré **0.357008** — un écart supérieur à la tolérance du règlement. La cause identifiée côté code : l'entraînement multi-thread (`n_jobs=-1`) rend les additions flottantes non déterministes, ce qui change le point d'arrêt de l'early stopping d'une exécution à l'autre.
+
+**Correctifs appliqués dans `solution_finale/` :**
+
+- graine fixée sur chaque modèle (`seed` / `random_seed`) et sur les découpages KFold ;
+- LightGBM en `deterministic=True` avec nombre de threads fixé ;
+- cellule finale qui affiche l'**empreinte MD5** du fichier de soumission.
+
+✅ Vérifié : deux exécutions complètes de `solution.ipynb` donnent **le même MD5**.
+Pour une garantie maximale sur une machine différente, utiliser `solution_reproductible_monothread.ipynb` (tout en mono-thread, plus lent).
+
+---
+
+## 🚀 Reproduire la solution
+
 ```bash
-pip install lightgbm xgboost catboost optuna scikit-learn pandas numpy matplotlib seaborn
+pip install -r solution_finale/requirements.txt
+# placer train.csv, test.csv, sample_submission.csv à côté du notebook
+jupyter nbconvert --to notebook --execute solution_finale/solution.ipynb \
+    --ExecutePreprocessor.timeout=-1
 ```
 
-### 2. Placer les données
-Télécharger `train.csv` et `test.csv` depuis la plateforme et les placer dans ce dossier.
-
-### 3. Exécuter le notebook
-```
-Ouvrir fraud_detection_v2.ipynb dans Jupyter ou VS Code
-→ Kernel : Python 3 (Anaconda base)
-→ Run All Cells
-→ Le fichier submission_v2.csv sera généré automatiquement
-```
+Sortie : `submission_v13.csv` + empreinte MD5 affichée en fin de notebook. Exécuter deux fois et comparer les MD5.
 
 ---
 
-## 💡 Pourquoi PR-AUC et pas Accuracy ?
-
-Le jeu de données est **fortement déséquilibré** :  
-- ~99% de transactions normales  
-- ~1% de transactions frauduleuses
-
-Avec l'Accuracy, un modèle qui prédit "tout normal" obtiendrait **99% d'accuracy** sans détecter une seule fraude.
-
-Le **PR-AUC (Average Precision)** mesure la capacité du modèle à **classer les fraudes en haut de la liste de risque**, ce qui est exactement ce qu'on veut en détection de fraude.
-
----
-
-## 👥 Équipe
+## 👥 Équipe OUTLIERS
 
 | Nom | Rôle |
 |-----|------|
 | AKE IVAN JUNIOR | Data Scientist — Modélisation & Feature Engineering |
 
----
-
-*Hackathon organisé dans le cadre de la formation Data Science — HESTIM 2026*
+*Data Tour 2026 — phase nationale Côte d'Ivoire*
